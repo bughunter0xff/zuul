@@ -15,19 +15,128 @@
  */
 package com.netflix.zuul.context;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.runners.MockitoJUnitRunner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
-public class SessionContextTest {
+@ExtendWith(MockitoExtension.class)
+class SessionContextTest {
 
     @Test
-    public void testBoolean() {
+    void testBoolean() {
         SessionContext context = new SessionContext();
-        assertEquals(context.getBoolean("boolean_test"), Boolean.FALSE);
-        assertEquals(context.getBoolean("boolean_test", true), true);
+        assertThat(context.getBoolean("boolean_test")).isEqualTo(Boolean.FALSE);
+        assertThat(context.getBoolean("boolean_test", true)).isEqualTo(true);
+    }
+
+    @Test
+    void keysAreUnique() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key1 = SessionContext.newKey("foo");
+        context.put(key1, "bar");
+        SessionContext.Key<String> key2 = SessionContext.newKey("foo");
+        context.put(key2, "baz");
+
+        assertThat(context.keys()).containsExactlyInAnyOrder(key1, key2);
+    }
+
+    @Test
+    void newKeyFailsOnNull() {
+        assertThatThrownBy(() -> SessionContext.newKey(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void putFailsOnNull() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+
+        assertThatThrownBy(() -> context.put(key, null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void putReplacesOld() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+        context.put(key, "bar");
+        context.put(key, "baz");
+
+        assertThat(context.get(key)).isEqualTo("baz");
+        assertThat(context.keys()).containsExactly(key);
+    }
+
+    @Test
+    void getReturnsNull() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+
+        assertThat(context.get(key)).isNull();
+    }
+
+    @Test
+    void getOrDefault_picksDefault() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+
+        assertThat(context.getOrDefault(key, "bar")).isEqualTo("bar");
+    }
+
+    @Test
+    void getOrDefault_failsOnNullDefault() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+        context.put(key, "bar");
+
+        assertThatThrownBy(() -> context.getOrDefault(key, null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void getUsesDefaultValueSupplier() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo", () -> "bar");
+        assertThat(context.get(key)).isEqualTo("bar");
+    }
+
+    @Test
+    void getOrDefaultUsesDefaultValueSupplier() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo", () -> "bar");
+        assertThat(context.getOrDefault(key)).isEqualTo("bar");
+    }
+
+    @Test
+    void getOrDefaultUsesDefaultValueSupplierFailsWithout() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+        assertThatThrownBy(() -> context.getOrDefault(key)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void remove() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+        context.put(key, "bar");
+
+        assertThat(context.get(key)).isEqualTo("bar");
+
+        String val = context.remove(key);
+        assertThat(context.get(key)).isNull();
+        assertThat(val).isEqualTo("bar");
+    }
+
+    @Test
+    void containsKey() {
+        SessionContext context = new SessionContext();
+        SessionContext.Key<String> key = SessionContext.newKey("foo");
+        context.put(key, "bar");
+
+        assertThat(context.containsKey(key)).isTrue();
+
+        String val = context.remove(key);
+        assertThat(val).isEqualTo("bar");
+
+        assertThat(context.containsKey(key)).isFalse();
     }
 }

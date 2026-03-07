@@ -16,36 +16,33 @@
 
 package com.netflix.zuul.util;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link JsonUtility}.
  */
-@RunWith(JUnit4.class)
-public class JsonUtilityTest {
+class JsonUtilityTest {
 
     // I'm using LinkedHashMap in the testing so I get consistent ordering for the expected results
 
     @Test
-    public void testSimpleOne() {
+    void testSimpleOne() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         jsonData.put("myKey", "myValue");
 
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":\"myValue\"}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testSimpleTwo() {
+    void testSimpleTwo() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         jsonData.put("myKey", "myValue");
         jsonData.put("myKey2", "myValue2");
@@ -53,11 +50,11 @@ public class JsonUtilityTest {
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":\"myValue\",\"myKey2\":\"myValue2\"}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testNestedMapOne() {
+    void testNestedMapOne() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         jsonData.put("myKey", "myValue");
 
@@ -69,11 +66,11 @@ public class JsonUtilityTest {
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":\"myValue\",\"myNestedData\":{\"myNestedKey\":\"myNestedValue\"}}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testNestedMapTwo() {
+    void testNestedMapTwo() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         jsonData.put("myKey", "myValue");
 
@@ -84,13 +81,14 @@ public class JsonUtilityTest {
         jsonData.put("myNestedData", jsonData2);
 
         String json = JsonUtility.jsonFromMap(jsonData);
-        String expected = "{\"myKey\":\"myValue\",\"myNestedData\":{\"myNestedKey\":\"myNestedValue\",\"myNestedKey2\":\"myNestedValue2\"}}";
+        String expected =
+                "{\"myKey\":\"myValue\",\"myNestedData\":{\"myNestedKey\":\"myNestedValue\",\"myNestedKey2\":\"myNestedValue2\"}}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testArrayOne() {
+    void testArrayOne() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         int[] numbers = {1, 2, 3, 4};
         jsonData.put("myKey", numbers);
@@ -98,11 +96,11 @@ public class JsonUtilityTest {
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":[1,2,3,4]}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testArrayTwo() {
+    void testArrayTwo() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         String[] values = {"one", "two", "three", "four"};
         jsonData.put("myKey", values);
@@ -110,11 +108,11 @@ public class JsonUtilityTest {
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":[\"one\",\"two\",\"three\",\"four\"]}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testCollectionOne() {
+    void testCollectionOne() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         ArrayList<String> values = new ArrayList<String>();
         values.add("one");
@@ -126,11 +124,11 @@ public class JsonUtilityTest {
         String json = JsonUtility.jsonFromMap(jsonData);
         String expected = "{\"myKey\":[\"one\",\"two\",\"three\",\"four\"]}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testMapAndList() {
+    void testMapAndList() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         jsonData.put("myKey", "myValue");
         int[] numbers = {1, 2, 3, 4};
@@ -145,13 +143,14 @@ public class JsonUtilityTest {
         jsonData.put("myNestedData", jsonData2);
 
         String json = JsonUtility.jsonFromMap(jsonData);
-        String expected = "{\"myKey\":\"myValue\",\"myNumbers\":[1,2,3,4],\"myNestedData\":{\"myNestedKey\":\"myNestedValue\",\"myNestedKey2\":\"myNestedValue2\",\"myStringNumbers\":[\"one\",\"two\",\"three\",\"four\"]}}";
+        String expected =
+                "{\"myKey\":\"myValue\",\"myNumbers\":[1,2,3,4],\"myNestedData\":{\"myNestedKey\":\"myNestedValue\",\"myNestedKey2\":\"myNestedValue2\",\"myStringNumbers\":[\"one\",\"two\",\"three\",\"four\"]}}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 
     @Test
-    public void testArrayOfMaps() {
+    void testArrayOfMaps() {
         Map<String, Object> jsonData = new LinkedHashMap<String, Object>();
         ArrayList<Map<String, Object>> messages = new ArrayList<Map<String, Object>>();
 
@@ -168,8 +167,9 @@ public class JsonUtilityTest {
         jsonData.put("messages", messages);
 
         String json = JsonUtility.jsonFromMap(jsonData);
-        String expected = "{\"messages\":[{\"a\":\"valueA1\",\"b\":\"valueB1\"},{\"a\":\"valueA2\",\"b\":\"valueB2\"}]}";
+        String expected =
+                "{\"messages\":[{\"a\":\"valueA1\",\"b\":\"valueB1\"},{\"a\":\"valueA2\",\"b\":\"valueB2\"}]}";
 
-        assertEquals(expected, json);
+        assertThat(json).isEqualTo(expected);
     }
 }

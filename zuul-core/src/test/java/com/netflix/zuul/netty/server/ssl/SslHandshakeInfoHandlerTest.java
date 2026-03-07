@@ -16,41 +16,35 @@
 
 package com.netflix.zuul.netty.server.ssl;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
-import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.SslHandler;
 import io.netty.handler.ssl.util.SelfSignedCertificate;
 import io.netty.util.ReferenceCountUtil;
 import java.nio.channels.ClosedChannelException;
 import javax.net.ssl.SSLEngine;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link SslHandshakeInfoHandler}.
  */
-@RunWith(JUnit4.class)
-public class SslHandshakeInfoHandlerTest {
+class SslHandshakeInfoHandlerTest {
 
     @Test
-    public void sslEarlyHandshakeFailure() throws Exception {
+    void sslEarlyHandshakeFailure() throws Exception {
         EmbeddedChannel clientChannel = new EmbeddedChannel();
         SSLEngine clientEngine = SslContextBuilder.forClient().build().newEngine(clientChannel.alloc());
         clientChannel.pipeline().addLast(new SslHandler(clientEngine));
 
         EmbeddedChannel serverChannel = new EmbeddedChannel();
         SelfSignedCertificate cert = new SelfSignedCertificate("localhorse");
-        SSLEngine serverEngine = SslContextBuilder.forServer(cert.key(), cert.cert()).build()
-                .newEngine(serverChannel.alloc());
+        SSLEngine serverEngine =
+                SslContextBuilder.forServer(cert.key(), cert.cert()).build().newEngine(serverChannel.alloc());
 
         serverChannel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
             @Override
@@ -64,12 +58,29 @@ public class SslHandshakeInfoHandlerTest {
         serverChannel.pipeline().addLast(new SslHandshakeInfoHandler());
 
         Object clientHello = clientChannel.readOutbound();
-        assertNotNull(clientHello);
+        assertThat(clientHello).isNotNull();
         ReferenceCountUtil.retain(clientHello);
 
         serverChannel.writeInbound(clientHello);
 
         // Assert that the handler removes itself from the pipeline, since it was torn down.
-        assertNull(serverChannel.pipeline().context(SslHandshakeInfoHandler.class));
+        assertThat(serverChannel.pipeline().context(SslHandshakeInfoHandler.class))
+                .isNull();
+    }
+
+    @Test
+    void getFailureCauses() {
+        SslHandshakeInfoHandler handler = new SslHandshakeInfoHandler();
+
+        RuntimeException noMessage = new RuntimeException();
+        assertThat(handler.getFailureCause(noMessage)).isEqualTo(noMessage.toString());
+
+        RuntimeException withMessage = new RuntimeException("some unexpected message");
+        assertThat(handler.getFailureCause(withMessage)).isEqualTo("some unexpected message");
+
+        RuntimeException openSslMessage = new RuntimeException("javax.net.ssl.SSLHandshakeException: error:1000008e:SSL"
+                + " routines:OPENSSL_internal:DIGEST_CHECK_FAILED");
+
+        assertThat(handler.getFailureCause(openSslMessage)).isEqualTo("DIGEST_CHECK_FAILED");
     }
 }

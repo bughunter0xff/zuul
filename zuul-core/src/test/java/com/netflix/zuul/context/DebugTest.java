@@ -23,24 +23,20 @@ import static com.netflix.zuul.context.Debug.getRequestDebug;
 import static com.netflix.zuul.context.Debug.getRoutingDebug;
 import static com.netflix.zuul.context.Debug.setDebugRequest;
 import static com.netflix.zuul.context.Debug.setDebugRouting;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.http.HttpQueryParams;
 import com.netflix.zuul.message.http.HttpRequestMessage;
-import com.netflix.zuul.message.http.HttpRequestMessageImpl;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.message.http.HttpResponseMessageImpl;
-import java.net.SocketAddress;
+import com.netflix.zuul.message.util.HttpRequestBuilder;
+import io.netty.handler.codec.http.HttpMethod;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.runners.MockitoJUnitRunner;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-@RunWith(MockitoJUnitRunner.class)
-public class DebugTest {
+class DebugTest {
 
     private SessionContext ctx;
     private Headers headers;
@@ -48,8 +44,8 @@ public class DebugTest {
     private HttpRequestMessage request;
     private HttpResponseMessage response;
 
-    @Before
-    public void setup() {
+    @BeforeEach
+    void setup() {
         ctx = new SessionContext();
 
         headers = new Headers();
@@ -58,8 +54,12 @@ public class DebugTest {
         params = new HttpQueryParams();
         params.add("k1", "v1");
 
-        request = new HttpRequestMessageImpl(ctx, "HTTP/1.1", "post", "/some/where",
-                params, headers, "9.9.9.9", "https", 80, "localhost");
+        request = new HttpRequestBuilder(ctx)
+                .withMethod(HttpMethod.POST)
+                .withUri("/some/where")
+                .withHeaders(headers)
+                .withQueryParams(params)
+                .build();
         request.setBodyAsText("some text");
         request.storeInboundRequest();
 
@@ -68,98 +68,114 @@ public class DebugTest {
     }
 
     @Test
-    public void testRequestDebug() {
-        assertFalse(debugRouting(ctx));
-        assertFalse(debugRequest(ctx));
+    void testRequestDebug() {
+        assertThat(debugRouting(ctx)).isFalse();
+        assertThat(debugRequest(ctx)).isFalse();
         setDebugRouting(ctx, true);
         setDebugRequest(ctx, true);
-        assertTrue(debugRouting(ctx));
-        assertTrue(debugRequest(ctx));
+        assertThat(debugRouting(ctx)).isTrue();
+        assertThat(debugRequest(ctx)).isTrue();
 
         addRoutingDebug(ctx, "test1");
-        assertTrue(getRoutingDebug(ctx).contains("test1"));
+        assertThat(getRoutingDebug(ctx).contains("test1")).isTrue();
 
         addRequestDebug(ctx, "test2");
-        assertTrue(getRequestDebug(ctx).contains("test2"));
+        assertThat(getRequestDebug(ctx).contains("test2")).isTrue();
     }
 
     @Test
-    public void testWriteInboundRequestDebug() {
+    void testWriteInboundRequestDebug() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(true);
         Debug.writeDebugRequest(ctx, request, true).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(3, debugLines.size());
-        assertEquals("REQUEST_INBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1", debugLines.get(0));
-        assertEquals("REQUEST_INBOUND:: > HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("REQUEST_INBOUND:: > HDR: lah:deda", debugLines.get(2));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "REQUEST_INBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1",
+                        "REQUEST_INBOUND:: > HDR: Content-Length:13",
+                        "REQUEST_INBOUND:: > HDR: lah:deda");
     }
 
     @Test
-    public void testWriteOutboundRequestDebug() {
+    void testWriteOutboundRequestDebug() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(true);
         Debug.writeDebugRequest(ctx, request, false).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(3, debugLines.size());
-        assertEquals("REQUEST_OUTBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1", debugLines.get(0));
-        assertEquals("REQUEST_OUTBOUND:: > HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("REQUEST_OUTBOUND:: > HDR: lah:deda", debugLines.get(2));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "REQUEST_OUTBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1",
+                        "REQUEST_OUTBOUND:: > HDR: Content-Length:13",
+                        "REQUEST_OUTBOUND:: > HDR: lah:deda");
     }
 
     @Test
-    public void testWriteRequestDebug_WithBody() {
+    void testWriteRequestDebug_WithBody() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(false);
         Debug.writeDebugRequest(ctx, request, true).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(4, debugLines.size());
-        assertEquals("REQUEST_INBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1", debugLines.get(0));
-        assertEquals("REQUEST_INBOUND:: > HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("REQUEST_INBOUND:: > HDR: lah:deda", debugLines.get(2));
-        assertEquals("REQUEST_INBOUND:: > BODY: some text", debugLines.get(3));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "REQUEST_INBOUND:: > LINE: POST /some/where?k1=v1 HTTP/1.1",
+                        "REQUEST_INBOUND:: > HDR: Content-Length:13",
+                        "REQUEST_INBOUND:: > HDR: lah:deda",
+                        "REQUEST_INBOUND:: > BODY: some text");
     }
 
     @Test
-    public void testWriteInboundResponseDebug() {
+    void testWriteInboundResponseDebug() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(true);
         Debug.writeDebugResponse(ctx, response, true).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(3, debugLines.size());
-        assertEquals("RESPONSE_INBOUND:: < STATUS: 200", debugLines.get(0));
-        assertEquals("RESPONSE_INBOUND:: < HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("RESPONSE_INBOUND:: < HDR: lah:deda", debugLines.get(2));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "RESPONSE_INBOUND:: < STATUS: 200",
+                        "RESPONSE_INBOUND:: < HDR: Content-Length:13",
+                        "RESPONSE_INBOUND:: < HDR: lah:deda");
     }
 
     @Test
-    public void testWriteOutboundResponseDebug() {
+    void testWriteOutboundResponseDebug() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(true);
         Debug.writeDebugResponse(ctx, response, false).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(3, debugLines.size());
-        assertEquals("RESPONSE_OUTBOUND:: < STATUS: 200", debugLines.get(0));
-        assertEquals("RESPONSE_OUTBOUND:: < HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("RESPONSE_OUTBOUND:: < HDR: lah:deda", debugLines.get(2));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "RESPONSE_OUTBOUND:: < STATUS: 200",
+                        "RESPONSE_OUTBOUND:: < HDR: Content-Length:13",
+                        "RESPONSE_OUTBOUND:: < HDR: lah:deda");
     }
 
     @Test
-    public void testWriteResponseDebug_WithBody() {
+    void testWriteResponseDebug_WithBody() {
         ctx.setDebugRequest(true);
         ctx.setDebugRequestHeadersOnly(false);
         Debug.writeDebugResponse(ctx, response, true).toBlocking().single();
 
         List<String> debugLines = getRequestDebug(ctx);
-        assertEquals(4, debugLines.size());
-        assertEquals("RESPONSE_INBOUND:: < STATUS: 200", debugLines.get(0));
-        assertEquals("RESPONSE_INBOUND:: < HDR: Content-Length:13", debugLines.get(1));
-        assertEquals("RESPONSE_INBOUND:: < HDR: lah:deda", debugLines.get(2));
-        assertEquals("RESPONSE_INBOUND:: < BODY: response text", debugLines.get(3));
+        assertThat(debugLines)
+                .containsExactlyInAnyOrder(
+                        "RESPONSE_INBOUND:: < STATUS: 200",
+                        "RESPONSE_INBOUND:: < HDR: Content-Length:13",
+                        "RESPONSE_INBOUND:: < HDR: lah:deda",
+                        "RESPONSE_INBOUND:: < BODY: response text");
+    }
+
+    @Test
+    void testNoCMEWhenComparingContexts() {
+        SessionContext context = new SessionContext();
+        SessionContext copy = new SessionContext();
+
+        context.set("foo", "bar");
+
+        Debug.compareContextState("testfilter", context, copy);
     }
 }

@@ -1,8 +1,9 @@
+[![Snapshot](https://github.com/Netflix/zuul/actions/workflows/snapshot.yml/badge.svg)](https://github.com/Netflix/zuul/actions/workflows/snapshot.yml)
+
 # Zuul
 
 <img src="https://i.imgur.com/mRSosEp.png" width=500/>
 
-[![Build Status](https://travis-ci.org/Netflix/zuul.svg)](https://travis-ci.org/Netflix/zuul/builds)
 
 Zuul is an L7 application gateway that provides capabilities for dynamic routing, monitoring, resiliency, security, and more.
 Please view the wiki for usage, information, HOWTO, etc https://github.com/Netflix/zuul/wiki
@@ -17,9 +18,11 @@ Zuul 1: http://techblog.netflix.com/2013/06/announcing-zuul-edge-service-in-clou
 
 Zuul 2:
 
-https://medium.com/netflix-techblog/open-sourcing-zuul-2-82ea476cb2b3
+https://netflixtechblog.com/open-sourcing-zuul-2-82ea476cb2b3
 
-http://techblog.netflix.com/2016/09/zuul-2-netflix-journey-to-asynchronous.html
+https://netflixtechblog.com/zuul-2-the-netflix-journey-to-asynchronous-non-blocking-systems-45947377fb5c
+
+https://netflixtechblog.com/the-show-must-go-on-securing-netflix-studios-at-scale-19b801c86479
 
 ---
 
@@ -53,7 +56,7 @@ https://jhipster.github.io/
 
 Info and examples from various projects:
 
-https://spring.io/guides/gs/routing-and-filtering/
+https://cloud.spring.io/spring-cloud-netflix/multi/multi__router_and_filter_zuul
 
 http://www.baeldung.com/spring-rest-with-zuul-proxy
 
@@ -72,3 +75,16 @@ https://engineering.riotgames.com/news/riot-games-api-deep-dive
 http://instea.sk/2015/04/netflix-zuul-vs-nginx-performance/
 
 ---
+
+
+# How to release Zuul
+
+This project uses a GitHub Action workflow for publishing a new release.
+The workflow is triggered by a Git tag.
+
+```
+git checkout master
+git tag vX.Y.Z
+git push --tags
+```
+

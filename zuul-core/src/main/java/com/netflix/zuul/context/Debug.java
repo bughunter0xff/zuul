@@ -16,21 +16,15 @@
 package com.netflix.zuul.context;
 
 import com.netflix.zuul.message.Header;
-import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.ZuulMessage;
-import com.netflix.zuul.message.http.*;
-import com.netflix.zuul.util.HttpUtils;
-import org.apache.commons.io.IOUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import rx.Observable;
-
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
+import com.netflix.zuul.message.http.HttpRequestInfo;
+import com.netflix.zuul.message.http.HttpResponseInfo;
+import io.netty.util.ReferenceCounted;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
+import java.util.Locale;
+import rx.Observable;
 
 /**
  * Simple wrapper class around the RequestContext for setting and managing Request level Debug data.
@@ -39,7 +33,6 @@ import java.util.zip.GZIPInputStream;
  * Time: 2:26 PM
  */
 public class Debug {
-    private static final Logger LOG = LoggerFactory.getLogger(Debug.class);
 
     public static void setDebugRequest(SessionContext ctx, boolean bDebug) {
         ctx.setDebugRequest(bDebug);
@@ -53,11 +46,9 @@ public class Debug {
         return ctx.debugRequestHeadersOnly();
     }
 
-
     public static void setDebugRouting(SessionContext ctx, boolean bDebug) {
         ctx.setDebugRouting(bDebug);
     }
-
 
     public static boolean debugRequest(SessionContext ctx) {
         return ctx.debugRequest();
@@ -72,8 +63,7 @@ public class Debug {
         rd.add(line);
     }
 
-    public static void addRequestDebugForMessage(SessionContext ctx, ZuulMessage message, String prefix)
-    {
+    public static void addRequestDebugForMessage(SessionContext ctx, ZuulMessage message, String prefix) {
         for (Header header : message.getHeaders().entries()) {
             Debug.addRequestDebug(ctx, prefix + " " + header.getKey() + " " + header.getValue());
         }
@@ -119,7 +109,6 @@ public class Debug {
         return rd;
     }
 
-
     /**
      * Adds debug details about changes that a given filter made to the request context.
      * @param filterName
@@ -127,17 +116,24 @@ public class Debug {
      */
     public static void compareContextState(String filterName, SessionContext context, SessionContext copy) {
         // TODO - only comparing Attributes. Need to compare the messages too.
+
+        // Ensure that the routingDebug property already exists, otherwise we'll have a ConcurrentModificationException
+        // below
+        getRoutingDebug(context);
+
         Iterator<String> it = context.keySet().iterator();
         String key = it.next();
         while (key != null) {
             if ((!key.equals("routingDebug") && !key.equals("requestDebug"))) {
                 Object newValue = context.get(key);
                 Object oldValue = copy.get(key);
-                if (oldValue == null && newValue != null) {
-                    addRoutingDebug(context, "{" + filterName + "} added " + key + "=" + newValue.toString());
-                } else if (oldValue != null && newValue != null) {
-                    if (!(oldValue.equals(newValue))) {
-                        addRoutingDebug(context, "{" +filterName + "} changed " + key + "=" + newValue.toString());
+                if (!(newValue instanceof ReferenceCounted) && !(oldValue instanceof ReferenceCounted)) {
+                    if (oldValue == null && newValue != null) {
+                        addRoutingDebug(context, "{" + filterName + "} added " + key + "=" + newValue.toString());
+                    } else if (oldValue != null && newValue != null) {
+                        if (!oldValue.equals(newValue)) {
+                            addRoutingDebug(context, "{" + filterName + "} changed " + key + "=" + newValue.toString());
+                        }
                     }
                 }
             }
@@ -147,31 +143,36 @@ public class Debug {
                 key = null;
             }
         }
-
     }
 
-    public static Observable<Boolean> writeDebugRequest(SessionContext context,
-                                                                HttpRequestInfo request, boolean isInbound)
-    {
+    public static Observable<Boolean> writeDebugRequest(
+            SessionContext context, HttpRequestInfo request, boolean isInbound) {
         Observable<Boolean> obs = null;
         if (Debug.debugRequest(context)) {
             String prefix = isInbound ? "REQUEST_INBOUND" : "REQUEST_OUTBOUND";
             String arrow = ">";
 
-            Debug.addRequestDebug(context, String.format("%s:: %s LINE: %s %s %s",
-                    prefix, arrow, request.getMethod().toUpperCase(), request.getPathAndQuery(), request.getProtocol()));
+            Debug.addRequestDebug(
+                    context,
+                    String.format(
+                            "%s:: %s LINE: %s %s %s",
+                            prefix,
+                            arrow,
+                            request.getMethod().toUpperCase(Locale.ROOT),
+                            request.getPathAndQuery(),
+                            request.getProtocol()));
             obs = Debug.writeDebugMessage(context, request, prefix, arrow);
         }
 
-        if (obs == null)
+        if (obs == null) {
             obs = Observable.just(Boolean.FALSE);
+        }
 
         return obs;
     }
 
-    public static Observable<Boolean> writeDebugResponse(SessionContext context,
-                                                                  HttpResponseInfo response, boolean isInbound)
-    {
+    public static Observable<Boolean> writeDebugResponse(
+            SessionContext context, HttpResponseInfo response, boolean isInbound) {
         Observable<Boolean> obs = null;
         if (Debug.debugRequest(context)) {
             String prefix = isInbound ? "RESPONSE_INBOUND" : "RESPONSE_OUTBOUND";
@@ -181,48 +182,35 @@ public class Debug {
             obs = Debug.writeDebugMessage(context, response, prefix, arrow);
         }
 
-        if (obs == null)
+        if (obs == null) {
             obs = Observable.just(Boolean.FALSE);
+        }
 
         return obs;
     }
 
-    public static Observable<Boolean> writeDebugMessage(SessionContext context, ZuulMessage msg,
-                                                            String prefix, String arrow)
-    {
+    public static Observable<Boolean> writeDebugMessage(
+            SessionContext context, ZuulMessage msg, String prefix, String arrow) {
         Observable<Boolean> obs = null;
 
         for (Header header : msg.getHeaders().entries()) {
-            Debug.addRequestDebug(context, String.format("%s:: %s HDR: %s:%s", prefix, arrow, header.getKey(), header.getValue()));
+            Debug.addRequestDebug(
+                    context, String.format("%s:: %s HDR: %s:%s", prefix, arrow, header.getKey(), header.getValue()));
         }
 
         // Capture the response body into a Byte array for later usage.
         if (msg.hasBody()) {
-            if (! Debug.debugRequestHeadersOnly(context)) {
+            if (!Debug.debugRequestHeadersOnly(context)) {
                 // Convert body to a String and add to debug log.
                 String body = msg.getBodyAsText();
                 Debug.addRequestDebug(context, String.format("%s:: %s BODY: %s", prefix, arrow, body));
             }
         }
 
-        if (obs == null)
+        if (obs == null) {
             obs = Observable.just(Boolean.FALSE);
+        }
 
         return obs;
-    }
-
-    public static String bodyToText(byte[] bodyBytes, Headers headers)
-    {
-        try {
-            if (HttpUtils.isGzipped(headers)) {
-                GZIPInputStream gzIn = new GZIPInputStream(new ByteArrayInputStream(bodyBytes));
-                bodyBytes = IOUtils.toByteArray(gzIn);
-            }
-            return IOUtils.toString(bodyBytes, "UTF-8");
-        }
-        catch (IOException e) {
-            LOG.error("Error reading message body for debugging.", e);
-            return "ERROR READING MESSAGE BODY!";
-        }
     }
 }
