@@ -16,51 +16,64 @@
 
 package com.netflix.zuul.message.http;
 
+import static org.assertj.core.api.Assertions.assertThat;
 
-import static org.junit.Assert.assertEquals;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.runners.MockitoJUnitRunner;
-
-@RunWith(MockitoJUnitRunner.class)
-public class HttpQueryParamsTest {
+@ExtendWith(MockitoExtension.class)
+class HttpQueryParamsTest {
 
     @Test
-    public void testMultiples() {
+    void testMultiples() {
         HttpQueryParams qp = new HttpQueryParams();
         qp.add("k1", "v1");
         qp.add("k1", "v2");
         qp.add("k2", "v3");
 
-        assertEquals("k1=v1&k1=v2&k2=v3", qp.toEncodedString());
+        assertThat(qp.toEncodedString()).isEqualTo("k1=v1&k1=v2&k2=v3");
     }
 
     @Test
-    public void testToEncodedString() {
+    void testDuplicateKv() {
+        HttpQueryParams qp = new HttpQueryParams();
+        qp.add("k1", "v1");
+        qp.add("k1", "v1");
+        qp.add("k1", "v1");
+
+        assertThat(qp.toEncodedString()).isEqualTo("k1=v1&k1=v1&k1=v1");
+        assertThat(qp.get("k1")).isEqualTo(List.of("v1", "v1", "v1"));
+    }
+
+    @Test
+    void testToEncodedString() {
         HttpQueryParams qp = new HttpQueryParams();
         qp.add("k'1", "v1&");
-        assertEquals("k%271=v1%26", qp.toEncodedString());
+        assertThat(qp.toEncodedString()).isEqualTo("k%271=v1%26");
 
         qp = new HttpQueryParams();
         qp.add("k+", "\n");
-        assertEquals("k%2B=%0A", qp.toEncodedString());
+        assertThat(qp.toEncodedString()).isEqualTo("k%2B=%0A");
     }
 
     @Test
-    public void testToString() {
+    void testToString() {
         HttpQueryParams qp = new HttpQueryParams();
         qp.add("k'1", "v1&");
-        assertEquals("k'1=v1&", qp.toString());
+        assertThat(qp.toString()).isEqualTo("k'1=v1&");
 
         qp = new HttpQueryParams();
         qp.add("k+", "\n");
-        assertEquals("k+=\n", qp.toString());
+        assertThat(qp.toString()).isEqualTo("k+=\n");
     }
 
     @Test
-    public void testEquals() {
+    void testEquals() {
         HttpQueryParams qp1 = new HttpQueryParams();
         qp1.add("k1", "v1");
         qp1.add("k2", "v2");
@@ -68,11 +81,11 @@ public class HttpQueryParamsTest {
         qp2.add("k1", "v1");
         qp2.add("k2", "v2");
 
-        assertEquals(qp1, qp2);
+        assertThat(qp2).isEqualTo(qp1);
     }
 
     @Test
-    public void testParseKeysWithoutValues() {
+    void parseKeysWithoutValues() {
         HttpQueryParams expected = new HttpQueryParams();
         expected.add("k1", "");
         expected.add("k2", "v2");
@@ -80,49 +93,49 @@ public class HttpQueryParamsTest {
 
         HttpQueryParams actual = HttpQueryParams.parse("k1=&k2=v2&k3=");
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
 
-        assertEquals("k1=&k2=v2&k3=", actual.toEncodedString());
+        assertThat(actual.toEncodedString()).isEqualTo("k1=&k2=v2&k3=");
     }
 
     @Test
-    public void testParseKeyWithoutValueEquals() {
+    void parseKeyWithoutValueEquals() {
         HttpQueryParams expected = new HttpQueryParams();
         expected.add("k1", "");
 
         HttpQueryParams actual = HttpQueryParams.parse("k1=");
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
 
-        assertEquals("k1=", actual.toEncodedString());
+        assertThat(actual.toEncodedString()).isEqualTo("k1=");
     }
 
     @Test
-    public void testParseKeyWithoutValue() {
+    void parseKeyWithoutValue() {
         HttpQueryParams expected = new HttpQueryParams();
         expected.add("k1", "");
 
         HttpQueryParams actual = HttpQueryParams.parse("k1");
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
 
-        assertEquals("k1", actual.toEncodedString());
+        assertThat(actual.toEncodedString()).isEqualTo("k1");
     }
 
     @Test
-    public void testParseKeyWithoutValueShort() {
+    void parseKeyWithoutValueShort() {
         HttpQueryParams expected = new HttpQueryParams();
         expected.add("=", "");
 
         HttpQueryParams actual = HttpQueryParams.parse("=");
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
 
-        assertEquals("%3D", actual.toEncodedString());
+        assertThat(actual.toEncodedString()).isEqualTo("%3D");
     }
 
     @Test
-    public void testParseKeysWithoutValuesMixedTrailers() {
+    void parseKeysWithoutValuesMixedTrailers() {
         HttpQueryParams expected = new HttpQueryParams();
         expected.add("k1", "");
         expected.add("k2", "v2");
@@ -131,8 +144,28 @@ public class HttpQueryParamsTest {
 
         HttpQueryParams actual = HttpQueryParams.parse("k1=&k2=v2&k3&k4=v4");
 
-        assertEquals(expected, actual);
+        assertThat(actual).isEqualTo(expected);
 
-        assertEquals("k1=&k2=v2&k3&k4=v4", actual.toEncodedString());
+        assertThat(actual.toEncodedString()).isEqualTo("k1=&k2=v2&k3&k4=v4");
+    }
+
+    @Test
+    void parseKeysIgnoreCase() {
+        String camelCaseKey = "keyName";
+        HttpQueryParams queryParams = new HttpQueryParams();
+        queryParams.add("foo", "bar");
+        queryParams.add(camelCaseKey.toLowerCase(Locale.ROOT), "value");
+
+        assertThat(queryParams.containsIgnoreCase(camelCaseKey)).isTrue();
+    }
+
+    @Test
+    void maintainsOrderOnToString() {
+        String queryString =
+                IntStream.range(0, 100).mapToObj(i -> "k%d=v%d".formatted(i, i)).collect(Collectors.joining("&"));
+        HttpQueryParams queryParams = HttpQueryParams.parse(queryString);
+        assertThat(queryParams.toEncodedString()).isEqualTo(queryString);
+        assertThat(queryParams.toString()).isEqualTo(queryString);
+        assertThat(queryParams.immutableCopy().toString()).isEqualTo(queryString);
     }
 }

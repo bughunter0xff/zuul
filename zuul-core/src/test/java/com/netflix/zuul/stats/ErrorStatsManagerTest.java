@@ -16,38 +16,37 @@
 
 package com.netflix.zuul.stats;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.ConcurrentHashMap;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.runners.MockitoJUnitRunner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Unit tests for {@link ErrorStatsManager}.
  */
-@RunWith(MockitoJUnitRunner.class)
-public class ErrorStatsManagerTest {
+@ExtendWith(MockitoExtension.class)
+class ErrorStatsManagerTest {
 
     @Test
-    public void testPutStats() {
+    void testPutStats() {
         ErrorStatsManager sm = new ErrorStatsManager();
-        assertNotNull(sm);
+        assertThat(sm).isNotNull();
         sm.putStats("test", "cause");
-        assertNotNull(sm.routeMap.get("test"));
+        assertThat(sm.routeMap.get("test")).isNotNull();
         ConcurrentHashMap<String, ErrorStatsData> map = sm.routeMap.get("test");
         ErrorStatsData sd = map.get("cause");
-        assertEquals(sd.count.get(), 1);
+        assertThat(sd.getCount()).isEqualTo(1);
         sm.putStats("test", "cause");
-        assertEquals(sd.count.get(), 2);
+        assertThat(sd.getCount()).isEqualTo(2);
     }
 
     @Test
-    public void testGetStats() {
+    void testGetStats() {
         ErrorStatsManager sm = new ErrorStatsManager();
-        assertNotNull(sm);
+        assertThat(sm).isNotNull();
         sm.putStats("test", "cause");
-        assertNotNull(sm.getStats("test", "cause"));
+        assertThat(sm.getStats("test", "cause")).isNotNull();
     }
 }

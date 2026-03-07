@@ -15,10 +15,11 @@
  */
 package com.netflix.zuul.util;
 
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.*;
 
 /**
  * Utility for generating JSON from Maps/Lists
@@ -73,13 +74,12 @@ public class JsonUtility {
 
             json.endGroup();
 
-            logger.debug("created json from map => " + json.toString());
+            logger.debug("created json from map => {}", json);
             return json.toString();
         } catch (Exception e) {
             logger.error("Could not create JSON from Map. ", e);
             return "{}";
         }
-
     }
 
     /*
@@ -103,7 +103,7 @@ public class JsonUtility {
     }
 
     private static class JsonDocument {
-        StringBuilder json = new StringBuilder();
+        final StringBuilder json = new StringBuilder();
 
         private boolean newGroup = false;
 
@@ -137,15 +137,14 @@ public class JsonUtility {
             return this;
         }
 
+        @Override
         public String toString() {
             return json.toString();
         }
-
     }
 
     public static interface JsonCapableObject {
 
         public Map<String, Object> jsonMap();
-
     }
 }

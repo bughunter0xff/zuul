@@ -18,32 +18,36 @@ package com.netflix.netty.common.ssl;
 
 import com.netflix.config.DynamicLongProperty;
 import io.netty.handler.ssl.ClientAuth;
-
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocketFactory;
 import java.io.File;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.List;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocketFactory;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
 
 /**
- * User: michaels@netflix.com
- * Date: 8/16/16
- * Time: 2:40 PM
+ * Server-side SSL/TLS configuration including protocols, ciphers, certificate
+ * material, client authentication, and session settings.
  */
-public class ServerSslConfig
-{
+@Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
+public class ServerSslConfig {
     private static final DynamicLongProperty DEFAULT_SESSION_TIMEOUT =
-            new DynamicLongProperty("server.ssl.session.timeout", (18 * 60));  // 18 hours
+            new DynamicLongProperty("server.ssl.session.timeout", (18 * 60)); // 18 hours
 
-    private static final String[] DEFAULT_CIPHERS;
+    private static final List<String> DEFAULT_CIPHERS;
+
     static {
         try {
             SSLContext context = SSLContext.getDefault();
             SSLSocketFactory sf = context.getSocketFactory();
-            DEFAULT_CIPHERS = sf.getSupportedCipherSuites();
-        }
-        catch (NoSuchAlgorithmException e) {
+            DEFAULT_CIPHERS = List.of(sf.getSupportedCipherSuites());
+        } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
         }
     }
@@ -53,40 +57,53 @@ public class ServerSslConfig
     private final File certChainFile;
     private final File keyFile;
 
-    private final ClientAuth clientAuth;
+    @Builder.Default
+    private final ClientAuth clientAuth = ClientAuth.NONE;
+
     private final File clientAuthTrustStoreFile;
     private final String clientAuthTrustStorePassword;
     private final File clientAuthTrustStorePasswordFile;
 
-    private final boolean decryptKeyUsingMetatronPolicy;
-    private final boolean decryptKeyUsingMetatronBundle;
-    private final byte[] metatronPolicy;
+    @Builder.Default
+    private final long sessionTimeout = DEFAULT_SESSION_TIMEOUT.get();
 
-    private final long sessionTimeout;
-    private final boolean sessionTicketsEnabled;
+    @Builder.Default
+    private final boolean sessionTicketsEnabled = false;
 
-    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile)
-    {
-        this(protocols, ciphers, certChainFile, keyFile, null, ClientAuth.NONE, null, (File) null, false);
+    /**
+     * @deprecated Use {@link ServerSslConfig#builder()} instead.
+     */
+    @Deprecated
+    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile) {
+        this(protocols, ciphers, certChainFile, keyFile, ClientAuth.NONE, null, (File) null, false);
     }
 
-    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile, byte[] metatronPolicy, ClientAuth clientAuth)
-    {
-        this(protocols, ciphers, certChainFile, keyFile, metatronPolicy, clientAuth, null, (File) null, true);
+    /**
+     * @deprecated Use {@link ServerSslConfig#builder()} instead.
+     */
+    @Deprecated
+    public ServerSslConfig(
+            String[] protocols, String[] ciphers, File certChainFile, File keyFile, ClientAuth clientAuth) {
+        this(protocols, ciphers, certChainFile, keyFile, clientAuth, null, (File) null, true);
     }
 
-    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile,
-                           byte[] metatronPolicy,
-                           ClientAuth clientAuth, File clientAuthTrustStoreFile, File clientAuthTrustStorePasswordFile, 
-                           boolean sessionTicketsEnabled)
-    {
+    /**
+     * @deprecated Use {@link ServerSslConfig#builder()} instead.
+     */
+    @Deprecated
+    public ServerSslConfig(
+            String[] protocols,
+            String[] ciphers,
+            File certChainFile,
+            File keyFile,
+            ClientAuth clientAuth,
+            File clientAuthTrustStoreFile,
+            File clientAuthTrustStorePasswordFile,
+            boolean sessionTicketsEnabled) {
         this.protocols = protocols;
         this.ciphers = ciphers != null ? Arrays.asList(ciphers) : null;
         this.certChainFile = certChainFile;
         this.keyFile = keyFile;
-        this.decryptKeyUsingMetatronPolicy = (metatronPolicy != null);
-        this.decryptKeyUsingMetatronBundle = false;
-        this.metatronPolicy = metatronPolicy;
         this.clientAuth = clientAuth;
         this.clientAuthTrustStoreFile = clientAuthTrustStoreFile;
         this.clientAuthTrustStorePassword = null;
@@ -95,18 +112,23 @@ public class ServerSslConfig
         this.sessionTicketsEnabled = sessionTicketsEnabled;
     }
 
-    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile,
-                           byte[] metatronPolicy,
-                           ClientAuth clientAuth, File clientAuthTrustStoreFile, String clientAuthTrustStorePassword,
-                           boolean sessionTicketsEnabled)
-    {
+    /**
+     * @deprecated Use {@link ServerSslConfig#builder()} instead.
+     */
+    @Deprecated
+    public ServerSslConfig(
+            String[] protocols,
+            String[] ciphers,
+            File certChainFile,
+            File keyFile,
+            ClientAuth clientAuth,
+            File clientAuthTrustStoreFile,
+            String clientAuthTrustStorePassword,
+            boolean sessionTicketsEnabled) {
         this.protocols = protocols;
         this.ciphers = Arrays.asList(ciphers);
         this.certChainFile = certChainFile;
         this.keyFile = keyFile;
-        this.decryptKeyUsingMetatronPolicy = (metatronPolicy != null);
-        this.decryptKeyUsingMetatronBundle = false;
-        this.metatronPolicy = metatronPolicy;
         this.clientAuth = clientAuth;
         this.clientAuthTrustStoreFile = clientAuthTrustStoreFile;
         this.clientAuthTrustStorePassword = clientAuthTrustStorePassword;
@@ -115,115 +137,33 @@ public class ServerSslConfig
         this.sessionTicketsEnabled = sessionTicketsEnabled;
     }
 
-    public ServerSslConfig(String[] protocols, String[] ciphers, File certChainFile, File keyFile,
-                           boolean metatronBundle,
-                           ClientAuth clientAuth, File clientAuthTrustStoreFile, String clientAuthTrustStorePassword,
-                           boolean sessionTicketsEnabled)
-    {
-        this.protocols = protocols;
-        this.ciphers = Arrays.asList(ciphers);
-        this.certChainFile = certChainFile;
-        this.keyFile = keyFile;
-        this.decryptKeyUsingMetatronBundle = metatronBundle;
-        this.decryptKeyUsingMetatronPolicy = false;
-        this.metatronPolicy = null;
-        this.clientAuth = clientAuth;
-        this.clientAuthTrustStoreFile = clientAuthTrustStoreFile;
-        this.clientAuthTrustStorePassword = clientAuthTrustStorePassword;
-        this.clientAuthTrustStorePasswordFile = null;
-        this.sessionTimeout = DEFAULT_SESSION_TIMEOUT.get();
-        this.sessionTicketsEnabled = sessionTicketsEnabled;
-    }
-
-    public static String[] getDefaultCiphers()
-    {
+    public static List<String> getDefaultCiphers() {
         return DEFAULT_CIPHERS;
     }
 
-    public static ServerSslConfig withDefaultCiphers(File certChainFile, File keyFile, String ... protocols)
-    {
-        return new ServerSslConfig(protocols, getDefaultCiphers(), certChainFile, keyFile);
-    }
-
-    public String[] getProtocols()
-    {
-        return protocols;
-    }
-
-    public List<String> getCiphers()
-    {
-        return ciphers;
-    }
-
-    public File getCertChainFile()
-    {
-        return certChainFile;
-    }
-
-    public File getKeyFile()
-    {
-        return keyFile;
-    }
-
-    public boolean shouldDecryptKeyUsingMetatronPolicy()
-    {
-        return decryptKeyUsingMetatronPolicy;
-    }
-
-    public boolean shouldDecryptKeyUsingMetatronBundle()
-    {
-        return decryptKeyUsingMetatronBundle;
-    }
-
-    public byte[] getMetatronPolicyFile()
-    {
-        return metatronPolicy;
-    }
-
-    public ClientAuth getClientAuth()
-    {
-        return clientAuth;
-    }
-
-    public File getClientAuthTrustStoreFile()
-    {
-        return clientAuthTrustStoreFile;
-    }
-
-    public String getClientAuthTrustStorePassword()
-    {
-        return clientAuthTrustStorePassword;
-    }
-
-    public File getClientAuthTrustStorePasswordFile()
-    {
-        return clientAuthTrustStorePasswordFile;
-    }
-
-    public long getSessionTimeout()
-    {
-        return sessionTimeout;
-    }
-
-    public boolean sessionTicketsEnabled()
-    {
-        return sessionTicketsEnabled;
+    /**
+     * @deprecated Use {@link ServerSslConfig#builder()} instead.
+     */
+    @Deprecated
+    public static ServerSslConfig withDefaultCiphers(File certChainFile, File keyFile, String... protocols) {
+        return ServerSslConfig.builder()
+                .protocols(protocols)
+                .ciphers(getDefaultCiphers())
+                .certChainFile(certChainFile)
+                .keyFile(keyFile)
+                .build();
     }
 
     @Override
-    public String toString()
-    {
-        return "ServerSslConfig{" +
-                "protocols=" + Arrays.toString(protocols) +
-                ", ciphers=" + ciphers +
-                ", certChainFile=" + certChainFile +
-                ", keyFile=" + keyFile +
-                ", clientAuth=" + clientAuth +
-                ", clientAuthTrustStoreFile=" + clientAuthTrustStoreFile +
-                ", decryptKeyUsingMetatronPolicy=" + decryptKeyUsingMetatronPolicy +
-                ", decryptKeyUsingMetatronBundle=" + decryptKeyUsingMetatronBundle +
-                ", sessionTimeout=" + sessionTimeout +
-                ", sessionTicketsEnabled=" + sessionTicketsEnabled +
-                '}';
+    public String toString() {
+        return "ServerSslConfig{" + "protocols="
+                + Arrays.toString(protocols) + ", ciphers="
+                + ciphers + ", certChainFile="
+                + certChainFile + ", keyFile="
+                + keyFile + ", clientAuth="
+                + clientAuth + ", clientAuthTrustStoreFile="
+                + clientAuthTrustStoreFile + ", sessionTimeout="
+                + sessionTimeout + ", sessionTicketsEnabled="
+                + sessionTicketsEnabled + '}';
     }
 }
